@@ -1,0 +1,61 @@
+---
+import { getCollection, render } from "astro:content";
+import Layout from "@/layouts/Layout.astro";
+import Header from "@/components/Header.astro";
+import Breadcrumb from "@/components/Breadcrumb.astro";
+import Main from "@/components/Main.astro";
+import Card from "@/components/Card.astro";
+import Footer from "@/components/Footer.astro";
+import { getSortedPosts } from "@/utils/getSortedPosts";
+import { getPostSection, postFilter } from "@/utils/postFilter";
+import { useTranslations } from "@/i18n";
+import config from "@/config";
+
+const locale = Astro.currentLocale ?? config.site.lang;
+const t = useTranslations(locale);
+
+const sections = await getCollection("sections");
+const booksSection = sections.find(s =>
+  (s.filePath ?? "").replace(/\\/g, "/").endsWith("books/index.md")
+);
+const rendered = booksSection ? await render(booksSection) : null;
+const Content = rendered?.Content;
+
+const bookPosts = getSortedPosts(
+  await getCollection("posts", postFilter)
+).filter(p => getPostSection(p.filePath) === "books");
+---
+
+<Layout
+  title={`${t.nav.books} | ${config.site.title}`}
+  description={booksSection?.data.description ?? "精读书单、状态追踪与核心收获汇总"}
+>
+  <Header />
+  <Breadcrumb />
+  <Main
+    pageTitle={t.nav.books}
+    pageDesc={booksSection?.data.description ?? "精读书单、状态追踪与核心收获汇总"}
+  >
+    {
+      Content && (
+        <article class="app-prose max-w-app">
+          <Content />
+        </article>
+      )
+    }
+
+    {
+      bookPosts.length > 0 && (
+        <section class="border-border mt-10 border-t pt-8">
+          <h2 class="text-2xl font-semibold tracking-wide">读书笔记</h2>
+          <ul>
+            {bookPosts.map(data => (
+              <Card variant="h3" {...data} />
+            ))}
+          </ul>
+        </section>
+      )
+    }
+  </Main>
+  <Footer />
+</Layout>

@@ -6,12 +6,14 @@
 
 - `content/reflections/` — 个人感悟、阶段复盘、生活观察（命名：`YYYY-MM-DD-<kebab-slug>.md`）
 - `content/books/` — 读书笔记与书单索引（命名：`<kebab-slug>.md`；总表位于 `content/books/index.md`）
-- `content/notes/` — 可复用的知识总结与概念卡片（命名：`<kebab-slug>.md`）
+- `content/notes/` — 可复用的知识总结与概念卡片（命名：`<kebab-slug>.md`；可包含专题子目录如 `generative-se/`、`tools/`）
 - `content/moc/` — 主题索引地图（命名：`<kebab-slug>.md`）
-- `content/inbox/` — 未整理的临时素材（Git 跟踪，Quartz 不发布）
-- `content/private/` — **本地私密区**（`.gitignore` 忽略 + Quartz 忽略，永不进 Git 或网站）
+- `content/inbox/` — 未整理的临时素材（Git 跟踪，站点不发布）
+- `content/private/` — **本地私密区**（`.gitignore` 忽略 + 站点 Content Collection 排除，永不进 Git 或网站）
 - `content/templates/` — Obsidian 与 AI 共用的笔记模板
 - `content/assets/` — 图片与附件
+- `src/` — **AstroPaper (Astro)** 站点源码（页面、组件、样式、`remarkWikilinks` 双链插件与 i18n）
+- `astro-paper.config.ts` / `astro.config.ts` — 站点信息、功能开关、Markdown 与字体配置
 - `scripts/kb-check.mjs` — 元数据、标签、别名与双链巡检脚本
 - `scripts/new-note.mjs` — 新建笔记脚手架脚本
 
@@ -42,4 +44,4 @@
    - 不要制造含义几乎相同的近义标签（如同时使用 `知识管理` 和 `PKM`）。
 7. **校验收尾**：
    - 每次入库或调整后运行 `npm run kb:check`，确保 0 错误且无新增断链警告。
-   - 若修改了 `quartz.config.ts`、`quartz.layout.ts`、`quartz/` 或样式文件，还需运行 `npx tsc --noEmit && npm run build` 验证。
+   - 若修改了 `astro.config.ts`、`astro-paper.config.ts`、`src/` 或样式文件，还需运行 `npm run build` 验证（含 `astro check`、`astro build`、`pagefind` 索引）。

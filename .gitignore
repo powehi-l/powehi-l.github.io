@@ -1,9 +1,9 @@
 # Dependencies & build outputs
 node_modules/
-public/
-.quartz-cache/
+dist/
+.astro/
+public/pagefind/
 tsconfig.tsbuildinfo
-prof/
 
 # Obsidian local workspace config
 .obsidian/
@@ -15,3 +15,6 @@ content/private/*
 # OS & editor artifacts
 .DS_Store
 Thumbs.db
+.env
+.env.*
+!.env.example

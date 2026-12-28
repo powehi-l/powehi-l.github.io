@@ -1,0 +1,107 @@
+---
+import { getCollection } from "astro:content";
+import Layout from "@/layouts/Layout.astro";
+import Header from "@/components/Header.astro";
+import Breadcrumb from "@/components/Breadcrumb.astro";
+import Main from "@/components/Main.astro";
+import Card from "@/components/Card.astro";
+import Footer from "@/components/Footer.astro";
+import { getSortedPosts } from "@/utils/getSortedPosts";
+import { getPostSection, isSubIndex, postFilter } from "@/utils/postFilter";
+import { useTranslations } from "@/i18n";
+import config from "@/config";
+
+const locale = Astro.currentLocale ?? config.site.lang;
+const t = useTranslations(locale);
+
+const notesPosts = getSortedPosts(
+  await getCollection("posts", postFilter)
+).filter(p => getPostSection(p.filePath) === "notes");
+
+const norm = (fp: string | undefined) => (fp ?? "").replace(/\\/g, "/");
+
+const seriesIndexes = notesPosts.filter(p => isSubIndex(p.filePath));
+const standalonePosts = notesPosts.filter(
+  p =>
+    !isSubIndex(p.filePath) &&
+    !norm(p.filePath).includes("/generative-se/") &&
+    !norm(p.filePath).includes("/tools/")
+);
+const gsePosts = notesPosts
+  .filter(
+    p => !isSubIndex(p.filePath) && norm(p.filePath).includes("/generative-se/")
+  )
+  .sort((a, b) => a.data.title.localeCompare(b.data.title, "zh-CN", { numeric: true }));
+const toolPosts = notesPosts.filter(
+  p => !isSubIndex(p.filePath) && norm(p.filePath).includes("/tools/")
+);
+---
+
+<Layout
+  title={`${t.nav.notes} | ${config.site.title}`}
+  description="课程笔记、工具与 Agent 实践、字体排版、科研建议与经贸观察"
+>
+  <Header />
+  <Breadcrumb />
+  <Main
+    pageTitle={t.nav.notes}
+    pageDesc="系统化的课程笔记、实用工具整理、方法总结与外部观察解读。"
+  >
+    {
+      seriesIndexes.length > 0 && (
+        <section class="border-border border-b pb-4">
+          <h2 class="mt-2 text-2xl font-semibold tracking-wide">专题系列</h2>
+          <ul>
+            {seriesIndexes.map(data => (
+              <Card variant="h3" {...data} />
+            ))}
+          </ul>
+        </section>
+      )
+    }
+
+    {
+      standalonePosts.length > 0 && (
+        <section class="border-border border-b pt-8 pb-4">
+          <h2 class="text-2xl font-semibold tracking-wide">独立文章</h2>
+          <ul>
+            {standalonePosts.map(data => (
+              <Card variant="h3" {...data} />
+            ))}
+          </ul>
+        </section>
+      )
+    }
+
+    {
+      gsePosts.length > 0 && (
+        <section class="border-border border-b pt-8 pb-4">
+          <h2 class="text-2xl font-semibold tracking-wide">
+            生成式软件工程（分讲）
+          </h2>
+          <ul>
+            {gsePosts.map(data => (
+              <Card variant="h3" {...data} />
+            ))}
+          </ul>
+        </section>
+      )
+    }
+
+    {
+      toolPosts.length > 0 && (
+        <section class="pt-8 pb-4">
+          <h2 class="text-2xl font-semibold tracking-wide">
+            工具与 Agent 实践（条目）
+          </h2>
+          <ul>
+            {toolPosts.map(data => (
+              <Card variant="h3" {...data} />
+            ))}
+          </ul>
+        </section>
+      )
+    }
+  </Main>
+  <Footer />
+</Layout>
