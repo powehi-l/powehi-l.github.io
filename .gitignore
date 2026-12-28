@@ -1,1 +1,17 @@
-site/
+# Dependencies & build outputs
+node_modules/
+public/
+.quartz-cache/
+tsconfig.tsbuildinfo
+prof/
+
+# Obsidian local workspace config
+.obsidian/
+
+# Truly private notes — local only, never committed to Git
+content/private/*
+!content/private/README.md
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
