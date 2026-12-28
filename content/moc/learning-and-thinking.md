@@ -14,9 +14,10 @@ draft: false
 
 这张主题地图用来整理除工具链之外的系统学习、学术成长与现实世界观察。
 
-## 课程与科研
+## 课程、设计与科研
 
 - [[notes/generative-se/index|生成式软件工程（NJU · 2026 秋）]]
+- [[ui-typography-notes-cuvii|界面字体排版笔记（Notes by Cuvii）]]
 - [[phd-advice-and-reflections|读 PhD 的建议与感悟]]
 
 ## 社会与观影观察
