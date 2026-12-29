@@ -1,0 +1,168 @@
+---
+import { type CollectionEntry, getCollection, render } from "astro:content";
+import { getRelativeLocaleUrl } from "astro:i18n";
+import Layout from "@/layouts/Layout.astro";
+import Header from "@/components/Header.astro";
+import Footer from "@/components/Footer.astro";
+import PostToc from "@/pages/posts/[...slug]/_components/PostToc.astro";
+import BackToTopButton from "@/pages/posts/[...slug]/_components/BackToTopButton.astro";
+import config from "@/config";
+
+type Chapter = CollectionEntry<"library">;
+type Props = { chapters: Chapter[]; chapter?: Chapter };
+
+// Local reading only: a production build generates no pages from this route.
+export async function getStaticPaths() {
+  if (!import.meta.env.DEV) return [];
+
+  const chapters = (await getCollection("library")).sort(
+    (a, b) =>
+      a.data.book.localeCompare(b.data.book) || a.data.order - b.data.order
+  );
+  return [
+    { params: { slug: undefined }, props: { chapters } },
+    ...chapters.map(chapter => ({
+      params: { slug: chapter.id },
+      props: {
+        chapter,
+        chapters: chapters.filter(c => c.data.book === chapter.data.book),
+      },
+    })),
+  ];
+}
+
+const { chapters, chapter } = Astro.props;
+const locale = Astro.currentLocale ?? config.site.lang;
+const url = (slug = "") => getRelativeLocaleUrl(locale, `books/read/${slug}`);
+
+const rendered = chapter ? await render(chapter) : null;
+const Content = rendered?.Content;
+// Drop the screen-reader "Footnotes" label that Markdown footnotes add.
+const headings = (rendered?.headings ?? []).filter(
+  h => h.slug !== "footnote-label"
+);
+
+const index = chapter ? chapters.findIndex(c => c.id === chapter.id) : -1;
+const prev = chapters[index - 1];
+const next = index >= 0 ? chapters[index + 1] : undefined;
+const books = Map.groupBy(chapters, c => c.data.bookTitle);
+const title = chapter?.data.title ?? "本机书库";
+---
+
+<Layout title={`${title} | ${config.site.title}`}>
+  <Header />
+  <main id="main-content" class="app-layout mt-8 pb-4">
+    <nav aria-label="breadcrumb" class="mb-4 text-sm opacity-80">
+      <a href={getRelativeLocaleUrl(locale, "books")}>书籍</a> &raquo;
+      {
+        chapter ? (
+          <a href={url()}>{chapter.data.bookTitle}</a>
+        ) : (
+          <span>本机书库</span>
+        )
+      }
+    </nav>
+    <h1 class="text-accent text-2xl font-bold sm:text-3xl">{title}</h1>
+
+    {
+      !chapter && (
+        <>
+          <p id="resume" class="mt-4" hidden>
+            <a class="text-accent underline underline-offset-4" />
+          </p>
+          {chapters.length === 0 && <p class="mt-4">书库里还没有书。</p>}
+          {[...books].map(([bookTitle, items]) => (
+            <section class="mt-8">
+              <h2 class="text-xl font-semibold">《{bookTitle}》</h2>
+              {[...Map.groupBy(items, c => c.data.part ?? "")].map(
+                ([part, list]) => (
+                  <>
+                    <h3 class="mt-6 font-medium opacity-75">{part}</h3>
+                    <ul class="mt-2 space-y-2 ps-4">
+                      {list.map(c => (
+                        <li>
+                          <a class="hover:text-accent" href={url(c.id)}>
+                            {c.data.title}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )
+              )}
+            </section>
+          ))}
+        </>
+      )
+    }
+
+    {
+      chapter && Content && (
+        <>
+          {chapter.data.guide && (
+            <p class="mt-2 text-sm">
+              <a
+                class="hover:text-accent underline decoration-dashed underline-offset-4"
+                href={chapter.data.guide}
+              >
+                本章讲解
+              </a>
+            </p>
+          )}
+          <div class="post-body mt-8">
+            <PostToc {headings} />
+            <article
+              id="article"
+              class="app-prose max-w-app"
+              data-chapter={chapter.data.title}
+            >
+              <Content />
+            </article>
+          </div>
+          <BackToTopButton {headings} />
+          <nav
+            aria-label="章节"
+            class="border-border mt-8 flex justify-between gap-6 border-t border-dashed pt-6"
+          >
+            {prev ? (
+              <a class="hover:text-accent" href={url(prev.id)}>
+                ← {prev.data.title}
+              </a>
+            ) : (
+              <span />
+            )}
+            {next && (
+              <a class="hover:text-accent text-end" href={url(next.id)}>
+                {next.data.title} →
+              </a>
+            )}
+          </nav>
+        </>
+      )
+    }
+  </main>
+  <Footer />
+</Layout>
+
+<script>
+  // Remember the last chapter opened, so the contents page can offer it.
+  document.addEventListener("astro:page-load", () => {
+    const KEY = "library:last";
+    const article = document.querySelector<HTMLElement>("[data-chapter]");
+    if (article) {
+      localStorage.setItem(
+        KEY,
+        JSON.stringify([location.pathname, article.dataset.chapter])
+      );
+      return;
+    }
+    const resume = document.querySelector<HTMLElement>("#resume");
+    const link = resume?.querySelector("a");
+    const last = localStorage.getItem(KEY);
+    if (!resume || !link || !last) return;
+    const [path, title] = JSON.parse(last);
+    link.href = path;
+    link.textContent = `继续阅读：${title}`;
+    resume.hidden = false;
+  });
+</script>

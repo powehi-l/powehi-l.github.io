@@ -1,0 +1,283 @@
+---
+import { getRelativeLocaleUrl } from "astro:i18n";
+import Layout from "@/layouts/Layout.astro";
+import Header from "@/components/Header.astro";
+import Footer from "@/components/Footer.astro";
+import { getAssetPath } from "@/utils/withBase";
+import config from "@/config";
+
+const locale = Astro.currentLocale ?? config.site.lang;
+---
+
+<Layout title={`私人书库 | ${config.site.title}`} description="需要密码">
+  <meta slot="head" name="robots" content="noindex, nofollow" />
+  <Header />
+  <main
+    id="main-content"
+    class="app-layout mt-8 pb-4"
+    data-vault={getAssetPath("vault/")}
+  >
+    <nav aria-label="breadcrumb" class="mb-4 text-sm opacity-80">
+      <a href={getRelativeLocaleUrl(locale, "books")}>书籍</a> &raquo;
+      <a href={getRelativeLocaleUrl(locale, "books/private")}>私人书库</a>
+    </nav>
+
+    <form id="unlock" hidden>
+      <h1 class="text-accent text-2xl font-bold sm:text-3xl">私人书库</h1>
+      <p class="mt-4">这里的内容已加密，输入密码后在你的浏览器里解密。</p>
+      <label class="mt-6 block" for="passphrase">密码</label>
+      <input
+        id="passphrase"
+        type="password"
+        autocomplete="current-password"
+        required
+        class="border-border bg-background mt-2 w-full rounded border p-2"
+      />
+      <label class="mt-4 flex items-center gap-2">
+        <input id="remember" type="checkbox" />
+        在这台设备上记住（公用设备请勿勾选）
+      </label>
+      <button
+        class="border-accent text-accent mt-6 rounded border px-4 py-2 disabled:opacity-50"
+      >
+        解锁
+      </button>
+    </form>
+    <p id="status" role="status" class="mt-4"></p>
+
+    <div id="reader" hidden>
+      <h1 id="title" class="text-accent text-2xl font-bold sm:text-3xl"></h1>
+      <p class="mt-2 text-sm">
+        <a
+          id="guide"
+          hidden
+          class="hover:text-accent me-4 underline decoration-dashed underline-offset-4"
+          >本章讲解</a
+        >
+        <button
+          id="lock"
+          type="button"
+          class="hover:text-accent underline decoration-dashed underline-offset-4"
+          >锁定</button
+        >
+      </p>
+      <nav id="contents" aria-label="目录" class="mt-6"></nav>
+      <article id="article" class="app-prose max-w-app mt-8"></article>
+      <nav
+        id="pager"
+        aria-label="章节"
+        class="border-border mt-8 flex justify-between gap-6 border-t border-dashed pt-6"
+      >
+      </nav>
+    </div>
+  </main>
+  <Footer />
+</Layout>
+
+<script>
+  import {
+    deriveKey,
+    fromBase64,
+    open,
+    type VaultChapter,
+    type VaultMeta,
+  } from "@/utils/vault";
+
+  const KEY = "vault:key";
+  const LAST = "vault:last";
+
+  const el = <T extends HTMLElement = HTMLElement>(id: string) =>
+    document.getElementById(id) as T;
+
+  const make = (tag: string, text: string, className = "") =>
+    Object.assign(document.createElement(tag), {
+      textContent: text,
+      className,
+    });
+
+  function link(href: string, text: string, className = "") {
+    const a = make("a", text, `hover:text-accent ${className}`);
+    a.setAttribute("href", href);
+    // Every chapter shares this page, so load it fresh rather than swap it in.
+    a.setAttribute("data-astro-reload", "");
+    return a;
+  }
+
+  async function get(url: string) {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response;
+  }
+
+  function forget() {
+    sessionStorage.removeItem(KEY);
+    localStorage.removeItem(KEY);
+    localStorage.removeItem(LAST);
+  }
+
+  async function init() {
+    const vault =
+      document.querySelector<HTMLElement>("[data-vault]")?.dataset.vault;
+    if (!vault) return;
+    const form = el<HTMLFormElement>("unlock");
+    const status = el("status");
+
+    const load = async (key: CryptoKey, name: string) =>
+      JSON.parse(
+        await open(
+          key,
+          name,
+          await (await get(`${vault}${name}.bin`)).arrayBuffer()
+        )
+      );
+
+    async function show(key: CryptoKey, chapters: VaultChapter[]) {
+      const here = location.pathname;
+      const url = (c: VaultChapter) => `${here}?c=${c.id}`;
+      const id = new URLSearchParams(location.search).get("c");
+      const at = chapters.findIndex(c => c.id === id);
+      const chapter = chapters[at];
+      const contents = el("contents");
+
+      if (!chapter) {
+        el("title").textContent = "私人书库";
+        const last = chapters.find(c => c.id === localStorage.getItem(LAST));
+        if (last)
+          contents.append(
+            link(url(last), `继续阅读：${last.title}`, "text-accent underline")
+          );
+        let book = "";
+        let part = "";
+        let list = document.createElement("ul");
+        for (const c of chapters) {
+          if (c.bookTitle !== book) {
+            book = c.bookTitle;
+            part = "";
+            contents.append(
+              make("h2", `《${book}》`, "mt-6 text-xl font-semibold")
+            );
+          }
+          if (c.part !== part || !list.isConnected) {
+            part = c.part;
+            list = document.createElement("ul");
+            list.className = "mt-2 space-y-2 ps-4";
+            contents.append(
+              make("h3", part, "mt-6 font-medium opacity-75"),
+              list
+            );
+          }
+          const item = document.createElement("li");
+          item.append(link(url(c), c.title));
+          list.append(item);
+        }
+      } else {
+        const body: { html: string; headings: [string, string][] } = await load(
+          key,
+          chapter.id
+        );
+        localStorage.setItem(LAST, chapter.id);
+        document.title = chapter.title;
+        el("title").textContent = chapter.title;
+        if (chapter.guide) {
+          el("guide").setAttribute("href", chapter.guide);
+          el("guide").hidden = false;
+        }
+        if (body.headings.length) {
+          const details = document.createElement("details");
+          const list = document.createElement("ul");
+          list.className = "mt-2 space-y-1 ps-4";
+          for (const [slug, text] of body.headings) {
+            const item = document.createElement("li");
+            const a = make("a", text, "hover:text-accent");
+            a.setAttribute("href", `#${slug}`);
+            item.append(a);
+            list.append(item);
+          }
+          details.append(make("summary", "本章目录", "cursor-pointer"), list);
+          contents.append(details);
+        }
+        // Authenticated ciphertext: only the passphrase holder can write this.
+        el("article").innerHTML = body.html;
+        const prev = chapters[at - 1];
+        const next = chapters[at + 1];
+        el("pager").append(
+          prev ? link(url(prev), `← ${prev.title}`) : make("span", ""),
+          next
+            ? link(url(next), `${next.title} →`, "text-end")
+            : make("span", "")
+        );
+      }
+
+      form.hidden = true;
+      status.textContent = "";
+      el("reader").hidden = false;
+      // The target didn't exist when the browser first looked for it.
+      if (location.hash)
+        document
+          .getElementById(decodeURIComponent(location.hash.slice(1)))
+          ?.scrollIntoView();
+    }
+
+    el("lock").addEventListener("click", () => {
+      forget();
+      location.assign(location.pathname);
+    });
+
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      const button = form.querySelector("button")!;
+      button.disabled = true;
+      status.textContent = "正在解锁…";
+      let key: CryptoKey;
+      let chapters: VaultChapter[];
+      try {
+        const meta: VaultMeta = await (await get(`${vault}meta.json`)).json();
+        key = await deriveKey(el<HTMLInputElement>("passphrase").value, meta);
+        chapters = await load(key, "index");
+      } catch (error) {
+        button.disabled = false;
+        status.textContent =
+          error instanceof DOMException && error.name === "OperationError"
+            ? "密码不对，请重试。"
+            : "加载失败，请检查网络后重试。";
+        return;
+      }
+      const raw = new Uint8Array(await crypto.subtle.exportKey("raw", key));
+      const store = el<HTMLInputElement>("remember").checked
+        ? localStorage
+        : sessionStorage;
+      store.setItem(KEY, btoa(String.fromCharCode(...raw)));
+      await show(key, chapters).catch(() => {
+        button.disabled = false;
+        status.textContent = "加载失败，请检查网络后重试。";
+      });
+    });
+
+    const saved = sessionStorage.getItem(KEY) ?? localStorage.getItem(KEY);
+    if (!saved) {
+      form.hidden = false;
+      return;
+    }
+    status.textContent = "正在加载…";
+    try {
+      const key = await crypto.subtle.importKey(
+        "raw",
+        fromBase64(saved),
+        "AES-GCM",
+        false,
+        ["decrypt"]
+      );
+      await show(key, await load(key, "index"));
+    } catch (error) {
+      form.hidden = false;
+      if (error instanceof DOMException && error.name === "OperationError") {
+        forget();
+        status.textContent = "密码已更换，请重新输入。";
+      } else {
+        status.textContent = "加载失败，请刷新重试。";
+      }
+    }
+  }
+
+  document.addEventListener("astro:page-load", init);
+</script>

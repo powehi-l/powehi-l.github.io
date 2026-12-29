@@ -1,5 +1,6 @@
 ---
 import { getCollection, render } from "astro:content";
+import { getRelativeLocaleUrl } from "astro:i18n";
 import Layout from "@/layouts/Layout.astro";
 import Header from "@/components/Header.astro";
 import Breadcrumb from "@/components/Breadcrumb.astro";
@@ -28,13 +29,15 @@ const bookPosts = getSortedPosts(
 
 <Layout
   title={`${t.nav.books} | ${config.site.title}`}
-  description={booksSection?.data.description ?? "精读书单、状态追踪与核心收获汇总"}
+  description={booksSection?.data.description ??
+    "精读书单、状态追踪与核心收获汇总"}
 >
   <Header />
   <Breadcrumb />
   <Main
     pageTitle={t.nav.books}
-    pageDesc={booksSection?.data.description ?? "精读书单、状态追踪与核心收获汇总"}
+    pageDesc={booksSection?.data.description ??
+      "精读书单、状态追踪与核心收获汇总"}
   >
     {
       Content && (
@@ -43,6 +46,25 @@ const bookPosts = getSortedPosts(
         </article>
       )
     }
+
+    <p class="mt-6 text-sm">
+      <a
+        href={getRelativeLocaleUrl(locale, "books/private")}
+        class="hover:text-accent underline decoration-dashed underline-offset-4"
+      >
+        私人书库（需要密码）
+      </a>
+      {
+        import.meta.env.DEV && (
+          <a
+            href={getRelativeLocaleUrl(locale, "books/read")}
+            class="hover:text-accent ms-4 underline decoration-dashed underline-offset-4"
+          >
+            本机书库（免密码，仅本地可见）
+          </a>
+        )
+      }
+    </p>
 
     {
       bookPosts.length > 0 && (
