@@ -116,6 +116,7 @@ const ogImage = ogImageUrl
     id="main-content"
     class:list={["app-layout", { "mt-8": !config.features.showBackButton }]}
     data-pagefind-body
+    data-type={post.data.type}
   >
     <h1
       style={{ viewTransitionName: toTransitionName(post.id) }}
