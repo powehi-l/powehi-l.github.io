@@ -26,9 +26,7 @@ export default defineConfig({
     mdx(),
     sitemap({
       filter: page =>
-        !/\/books\/private\/?$/.test(page) &&
-        (config.features?.showArchives !== false ||
-          !/\/archives\/?$/.test(page)),
+        config.features?.showArchives !== false || !/\/archives\/?$/.test(page),
     }),
   ],
   i18n: {

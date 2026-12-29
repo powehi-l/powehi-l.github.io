@@ -59,6 +59,7 @@ async function main() {
     inbox: 0,
     private: 0,
     templates: 0,
+    library: 0,
     drafts: 0,
   }
   const tagCounts = new Map()
@@ -77,6 +78,11 @@ async function main() {
     if (topDir === "private") {
       // Security: never print private filenames or contents
       counts.private += 1
+      continue
+    }
+    if (topDir === "library") {
+      // Published book chapters: validated by the Astro content schema instead.
+      counts.library += 1
       continue
     }
     if (topDir === "templates") {
@@ -193,6 +199,7 @@ async function main() {
       `索引 (moc): ${counts.moc}`,
       `收件箱 (inbox): ${counts.inbox}`,
       `私密区 (private): ${counts.private} (仅统计数量)`,
+      `电子书 (library): ${counts.library}`,
       `草稿/未发布: ${counts.drafts}`,
     ].join(" | "),
   )

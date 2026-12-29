@@ -49,21 +49,11 @@ const bookPosts = getSortedPosts(
 
     <p class="mt-6 text-sm">
       <a
-        href={getRelativeLocaleUrl(locale, "books/private")}
+        href={getRelativeLocaleUrl(locale, "books/read")}
         class="hover:text-accent underline decoration-dashed underline-offset-4"
       >
-        私人书库（需要密码）
+        电子书全文阅读
       </a>
-      {
-        import.meta.env.DEV && (
-          <a
-            href={getRelativeLocaleUrl(locale, "books/read")}
-            class="hover:text-accent ms-4 underline decoration-dashed underline-offset-4"
-          >
-            本机书库（免密码，仅本地可见）
-          </a>
-        )
-      }
     </p>
 
     {

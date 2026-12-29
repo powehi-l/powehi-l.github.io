@@ -4,17 +4,13 @@ import { getRelativeLocaleUrl } from "astro:i18n";
 import Layout from "@/layouts/Layout.astro";
 import Header from "@/components/Header.astro";
 import Footer from "@/components/Footer.astro";
-import PostToc from "@/pages/posts/[...slug]/_components/PostToc.astro";
 import BackToTopButton from "@/pages/posts/[...slug]/_components/BackToTopButton.astro";
 import config from "@/config";
 
 type Chapter = CollectionEntry<"library">;
 type Props = { chapters: Chapter[]; chapter?: Chapter };
 
-// Local reading only: a production build generates no pages from this route.
 export async function getStaticPaths() {
-  if (!import.meta.env.DEV) return [];
-
   const chapters = (await getCollection("library")).sort(
     (a, b) =>
       a.data.book.localeCompare(b.data.book) || a.data.order - b.data.order
@@ -45,124 +41,385 @@ const headings = (rendered?.headings ?? []).filter(
 const index = chapter ? chapters.findIndex(c => c.id === chapter.id) : -1;
 const prev = chapters[index - 1];
 const next = index >= 0 ? chapters[index + 1] : undefined;
-const books = Map.groupBy(chapters, c => c.data.bookTitle);
-const title = chapter?.data.title ?? "本机书库";
+const title = chapter?.data.title ?? "电子书";
+const bookGroups = [...Map.groupBy(chapters, c => c.data.bookTitle)].map(
+  ([bookTitle, items]) => ({
+    bookTitle,
+    parts: [...Map.groupBy(items, c => c.data.part ?? "")],
+  })
+);
 ---
 
-<Layout title={`${title} | ${config.site.title}`}>
+<Layout title={`${title} | ${config.site.title}`} description="电子书在线阅读">
   <Header />
-  <main id="main-content" class="app-layout mt-8 pb-4">
-    <nav aria-label="breadcrumb" class="mb-4 text-sm opacity-80">
-      <a href={getRelativeLocaleUrl(locale, "books")}>书籍</a> &raquo;
-      {
-        chapter ? (
-          <a href={url()}>{chapter.data.bookTitle}</a>
-        ) : (
-          <span>本机书库</span>
-        )
-      }
-    </nav>
-    <h1 class="text-accent text-2xl font-bold sm:text-3xl">{title}</h1>
+  {
+    chapter ? (
+      <main
+        id="main-content"
+        class="book-reader-page mx-auto mt-8 w-full px-4 pb-4"
+      >
+        <div class="max-w-app mx-auto">
+          <nav aria-label="breadcrumb" class="mb-4 text-sm opacity-80">
+            <a href={getRelativeLocaleUrl(locale, "books")}>书籍</a> &raquo;{" "}
+            <a href={url()}>电子书</a> &raquo; {chapter.data.bookTitle}
+          </nav>
+        </div>
 
-    {
-      !chapter && (
-        <>
-          <p id="resume" class="mt-4" hidden>
-            <a class="text-accent underline underline-offset-4" />
-          </p>
-          {chapters.length === 0 && <p class="mt-4">书库里还没有书。</p>}
-          {[...books].map(([bookTitle, items]) => (
-            <section class="mt-8">
-              <h2 class="text-xl font-semibold">《{bookTitle}》</h2>
-              {[...Map.groupBy(items, c => c.data.part ?? "")].map(
-                ([part, list]) => (
-                  <>
-                    <h3 class="mt-6 font-medium opacity-75">{part}</h3>
-                    <ul class="mt-2 space-y-2 ps-4">
-                      {list.map(c => (
+        <div class="book-reader">
+          <aside class="book-side">
+            <nav id="book-contents" aria-label="目录">
+              <details class="toc-fold">
+                <summary>目录</summary>
+                <div class="toc-fold-body">
+                  {bookGroups.map(group => (
+                    <>
+                      <h2 class="toc-book-title">《{group.bookTitle}》</h2>
+                      {group.parts.map(([part, list]) => (
+                        <>
+                          {part && <h3 class="toc-part-title">{part}</h3>}
+                          <ul class="toc-list">
+                            {list.map(c => (
+                              <li>
+                                <a
+                                  href={url(c.id)}
+                                  aria-current={
+                                    c.id === chapter.id ? "page" : undefined
+                                  }
+                                >
+                                  {c.data.title}
+                                </a>
+                              </li>
+                            ))}
+                          </ul>
+                        </>
+                      ))}
+                    </>
+                  ))}
+                </div>
+              </details>
+
+              {headings.length > 0 && (
+                <details class="toc-fold">
+                  <summary>本章目录</summary>
+                  <div class="toc-fold-body">
+                    <ul class="toc-list toc-headings">
+                      {headings.map(h => (
                         <li>
-                          <a class="hover:text-accent" href={url(c.id)}>
-                            {c.data.title}
-                          </a>
+                          <a href={`#${h.slug}`}>{h.text}</a>
                         </li>
                       ))}
                     </ul>
-                  </>
-                )
+                  </div>
+                </details>
               )}
-            </section>
-          ))}
-        </>
-      )
-    }
+            </nav>
+          </aside>
 
-    {
-      chapter && Content && (
-        <>
-          {chapter.data.guide && (
+          <div class="book-main">
+            <h1 class="text-accent text-2xl font-bold sm:text-3xl">{title}</h1>
             <p class="mt-2 text-sm">
+              {chapter.data.guide && (
+                <a
+                  class="hover:text-accent underline decoration-dashed underline-offset-4"
+                  href={chapter.data.guide}
+                >
+                  本章讲解
+                </a>
+              )}
               <a
-                class="hover:text-accent underline decoration-dashed underline-offset-4"
-                href={chapter.data.guide}
+                class="hover:text-accent ms-4 underline decoration-dashed underline-offset-4"
+                href={url()}
               >
-                本章讲解
+                目录
               </a>
             </p>
-          )}
-          <div class="post-body mt-8">
-            <PostToc {headings} />
+
             <article
               id="article"
-              class="app-prose max-w-app"
+              class="app-prose max-w-app mt-8"
               data-chapter={chapter.data.title}
+              data-pagefind-body
             >
-              <Content />
+              {Content && <Content />}
             </article>
+
+            <BackToTopButton headings={[]} />
+
+            <nav
+              aria-label="章节"
+              class="border-border mt-8 flex justify-between gap-6 border-t border-dashed pt-6"
+            >
+              {prev ? (
+                <a class="hover:text-accent" href={url(prev.id)}>
+                  ← {prev.data.title}
+                </a>
+              ) : (
+                <span />
+              )}
+              {next && (
+                <a class="hover:text-accent text-end" href={url(next.id)}>
+                  {next.data.title} →
+                </a>
+              )}
+            </nav>
           </div>
-          <BackToTopButton {headings} />
-          <nav
-            aria-label="章节"
-            class="border-border mt-8 flex justify-between gap-6 border-t border-dashed pt-6"
-          >
-            {prev ? (
-              <a class="hover:text-accent" href={url(prev.id)}>
-                ← {prev.data.title}
-              </a>
-            ) : (
-              <span />
-            )}
-            {next && (
-              <a class="hover:text-accent text-end" href={url(next.id)}>
-                {next.data.title} →
-              </a>
-            )}
-          </nav>
-        </>
-      )
-    }
-  </main>
+        </div>
+      </main>
+    ) : (
+      <main id="main-content" class="app-layout mt-8 pb-4">
+        <nav aria-label="breadcrumb" class="mb-4 text-sm opacity-80">
+          <a href={getRelativeLocaleUrl(locale, "books")}>书籍</a> &raquo;
+          电子书
+        </nav>
+        <h1 class="text-accent text-2xl font-bold sm:text-3xl">电子书</h1>
+
+        <p id="resume" class="mt-4" hidden>
+          <a class="text-accent underline underline-offset-4" />
+        </p>
+
+        {chapters.length === 0 && <p class="mt-4">书库里还没有书。</p>}
+        {bookGroups.map(group => (
+          <section class="mt-8">
+            <h2 class="text-xl font-semibold">《{group.bookTitle}》</h2>
+            {group.parts.map(([part, list]) => (
+              <>
+                {part && <h3 class="mt-6 font-medium opacity-75">{part}</h3>}
+                <ul class="mt-2 space-y-2 ps-4">
+                  {list.map(c => (
+                    <li>
+                      <a class="hover:text-accent" href={url(c.id)}>
+                        {c.data.title}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ))}
+          </section>
+        ))}
+      </main>
+    )
+  }
   <Footer />
 </Layout>
 
 <script>
-  // Remember the last chapter opened, so the contents page can offer it.
-  document.addEventListener("astro:page-load", () => {
-    const KEY = "library:last";
+  const KEY = "library:last";
+  let cleanup: (() => void) | undefined;
+
+  function init() {
+    cleanup?.();
+    cleanup = undefined;
+
+    const desktop = matchMedia("(min-width: 72rem)").matches;
+    document
+      .querySelectorAll<HTMLDetailsElement>(".book-side details")
+      .forEach(details => {
+        details.open = desktop;
+      });
+
+    // Remember the last chapter opened, so the contents page can offer it.
     const article = document.querySelector<HTMLElement>("[data-chapter]");
     if (article) {
       localStorage.setItem(
         KEY,
         JSON.stringify([location.pathname, article.dataset.chapter])
       );
-      return;
+    } else {
+      const resume = document.querySelector<HTMLElement>("#resume");
+      const link = resume?.querySelector("a");
+      const last = localStorage.getItem(KEY);
+      if (resume && link && last) {
+        const [path, title] = JSON.parse(last);
+        link.href = path;
+        link.textContent = `继续阅读：${title}`;
+        resume.hidden = false;
+      }
     }
-    const resume = document.querySelector<HTMLElement>("#resume");
-    const link = resume?.querySelector("a");
-    const last = localStorage.getItem(KEY);
-    if (!resume || !link || !last) return;
-    const [path, title] = JSON.parse(last);
-    link.href = path;
-    link.textContent = `继续阅读：${title}`;
-    resume.hidden = false;
-  });
+
+    // Highlight the heading currently being read.
+    const links = Array.from(
+      document.querySelectorAll<HTMLAnchorElement>(".toc-headings a")
+    );
+    if (!links.length) return;
+
+    const headings = links
+      .map(a => document.getElementById(decodeURIComponent(a.hash.slice(1))))
+      .filter((h): h is HTMLElement => h !== null);
+
+    let activeId: string | null = null;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const root = document.documentElement;
+      const atBottom = root.scrollTop + innerHeight >= root.scrollHeight - 2;
+      let current: HTMLElement | null = null;
+      for (const heading of headings) {
+        if (heading.getBoundingClientRect().top > 96) break;
+        current = heading;
+      }
+      if (atBottom) current = headings[headings.length - 1] ?? current;
+      const nextId = current?.id ?? null;
+      if (nextId === activeId) return;
+      activeId = nextId;
+      for (const a of links) {
+        if (decodeURIComponent(a.hash.slice(1)) === nextId)
+          a.setAttribute("aria-current", "true");
+        else a.removeAttribute("aria-current");
+      }
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    addEventListener("scroll", schedule, { passive: true });
+    addEventListener("resize", schedule);
+    update();
+
+    cleanup = () => {
+      removeEventListener("scroll", schedule);
+      removeEventListener("resize", schedule);
+      cancelAnimationFrame(frame);
+    };
+  }
+
+  if (!document.documentElement.hasAttribute("data-book-reader-ready")) {
+    document.documentElement.setAttribute("data-book-reader-ready", "");
+    document.addEventListener("astro:page-load", init);
+    document.addEventListener("astro:before-swap", () => cleanup?.());
+  }
 </script>
+
+<style is:global>
+  .book-reader-page {
+    max-width: 72rem;
+  }
+  .book-reader {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+  .book-main,
+  .book-side {
+    min-width: 0;
+  }
+  #book-contents {
+    font-size: 0.875rem;
+    line-height: 1.45;
+  }
+  .toc-fold {
+    border: 1px solid var(--color-border);
+    border-radius: 0.5rem;
+    background: var(--color-background);
+  }
+  .toc-fold + .toc-fold {
+    margin-block-start: 0.75rem;
+  }
+  .toc-fold > summary {
+    cursor: pointer;
+    padding: 0.5rem 0.75rem;
+    font-weight: 600;
+  }
+  .toc-fold[open] > summary {
+    border-block-end: 1px dashed var(--color-border);
+  }
+  .toc-fold-body {
+    padding: 0.625rem 0.75rem 0.75rem;
+  }
+  .toc-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+  }
+  .toc-list li {
+    margin: 0;
+  }
+  .toc-fold a {
+    display: inline-block;
+    padding: 0.125rem 0.25rem;
+    border-radius: 0.25rem;
+    overflow-wrap: anywhere;
+    transition: color 0.2s ease;
+  }
+  .toc-fold a:hover,
+  .toc-fold a[aria-current="page"],
+  .toc-fold a[aria-current="true"] {
+    color: var(--color-accent);
+  }
+  .toc-fold a[aria-current="page"],
+  .toc-fold a[aria-current="true"] {
+    text-decoration: underline dashed;
+    text-underline-offset: 4px;
+  }
+  .toc-book-title {
+    margin-block-end: 0.35rem;
+    font-size: 1rem;
+    line-height: 1.4;
+    font-weight: 600;
+  }
+  .toc-part-title {
+    margin-block-start: 0.75rem;
+    margin-block-end: 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    opacity: 0.65;
+  }
+  .toc-headings a {
+    position: relative;
+    padding-inline-start: 0.95rem;
+  }
+  .toc-headings a::before {
+    content: "#";
+    content: "#" / "";
+    position: absolute;
+    inset-inline-start: 0.2rem;
+    opacity: 0.55;
+  }
+  @media (min-width: 72rem) {
+    .book-reader {
+      grid-template-columns: 14rem minmax(0, 48rem);
+      justify-content: center;
+      align-items: start;
+      gap: 2.5rem;
+    }
+    .book-side {
+      position: sticky;
+      top: 2rem;
+      max-height: calc(100dvh - 4rem);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+    }
+    .toc-fold {
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+    }
+    .toc-fold + .toc-fold {
+      margin-block-start: 1.25rem;
+      padding-block-start: 1rem;
+      border-block-start: 1px dashed var(--color-border);
+    }
+    .toc-fold > summary {
+      padding: 0 0 0.35rem;
+      border: 0;
+      list-style: none;
+    }
+    .toc-fold > summary::-webkit-details-marker {
+      display: none;
+    }
+    .toc-fold[open] > summary {
+      border: 0;
+    }
+    .toc-fold-body {
+      padding: 0;
+    }
+  }
+  @media print {
+    .book-side {
+      display: none !important;
+    }
+  }
+</style>

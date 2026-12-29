@@ -100,15 +100,9 @@ const pages = defineCollection({
   }),
 });
 
-/**
- * Books you own, readable under /books/read/ while running `npm run dev`.
- * The files are git-ignored, and any other command loads nothing, so the text
- * can't reach the repository or a published build.
- */
+/** Public-domain / authorized books, readable under /books/read/. */
 const library = defineCollection({
-  loader: import.meta.env.DEV
-    ? glob({ pattern: "*/*.md", base: `./${CONTENT_PATH}/private/library` })
-    : { name: "library-dev-only", load: async ({ store }) => store.clear() },
+  loader: glob({ pattern: "*/*.md", base: `./${CONTENT_PATH}/library` }),
   schema: z.object({
     book: z.string(),
     bookTitle: z.string(),
