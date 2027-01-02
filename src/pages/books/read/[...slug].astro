@@ -11,9 +11,22 @@ type Chapter = CollectionEntry<"library">;
 type Props = { chapters: Chapter[]; chapter?: Chapter };
 
 export async function getStaticPaths() {
+  const bookOrder = [
+    "seeing-like-a-state",
+    "from-the-soil",
+    "governing-the-commons",
+    "institutional-logic-of-governance-in-china",
+    "security-territory-population",
+  ];
+  const bookRank = (book: string) => {
+    const rank = bookOrder.indexOf(book);
+    return rank === -1 ? bookOrder.length : rank;
+  };
   const chapters = (await getCollection("library")).sort(
     (a, b) =>
-      a.data.book.localeCompare(b.data.book) || a.data.order - b.data.order
+      bookRank(a.data.book) - bookRank(b.data.book) ||
+      a.data.book.localeCompare(b.data.book) ||
+      a.data.order - b.data.order
   );
   return [
     { params: { slug: undefined }, props: { chapters } },
@@ -44,6 +57,7 @@ const next = index >= 0 ? chapters[index + 1] : undefined;
 const title = chapter?.data.title ?? "电子书";
 const bookGroups = [...Map.groupBy(chapters, c => c.data.bookTitle)].map(
   ([bookTitle, items]) => ({
+    book: items[0].data.book,
     bookTitle,
     parts: [...Map.groupBy(items, c => c.data.part ?? "")],
   })
@@ -118,12 +132,22 @@ const bookGroups = [...Map.groupBy(chapters, c => c.data.bookTitle)].map(
           <div class="book-main">
             <h1 class="text-accent text-2xl font-bold sm:text-3xl">{title}</h1>
             <p class="mt-2 text-sm">
-              {chapter.data.guide && (
+              {chapter.data.guide ? (
                 <a
                   class="hover:text-accent underline decoration-dashed underline-offset-4"
                   href={chapter.data.guide}
                 >
                   本章讲解
+                </a>
+              ) : (
+                <a
+                  class="hover:text-accent underline decoration-dashed underline-offset-4"
+                  href={getRelativeLocaleUrl(
+                    locale,
+                    `posts/books/${chapter.data.book}`
+                  )}
+                >
+                  本书讲解
                 </a>
               )}
               <a
@@ -179,8 +203,16 @@ const bookGroups = [...Map.groupBy(chapters, c => c.data.bookTitle)].map(
 
         {chapters.length === 0 && <p class="mt-4">书库里还没有书。</p>}
         {bookGroups.map(group => (
-          <section class="mt-8">
-            <h2 class="text-xl font-semibold">《{group.bookTitle}》</h2>
+          <section id={group.book} class="mt-8 scroll-mt-24">
+            <div class="flex items-baseline justify-between gap-4">
+              <h2 class="text-xl font-semibold">《{group.bookTitle}》</h2>
+              <a
+                class="hover:text-accent text-sm underline decoration-dashed underline-offset-4"
+                href={getRelativeLocaleUrl(locale, `posts/books/${group.book}`)}
+              >
+                逐章讲解
+              </a>
+            </div>
             {group.parts.map(([part, list]) => (
               <>
                 {part && <h3 class="mt-6 font-medium opacity-75">{part}</h3>}

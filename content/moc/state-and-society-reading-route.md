@@ -60,4 +60,5 @@ draft: false
 
 ## 相关入口
 
+- 电子书全文：[/books/read/](/books/read/)
 - [[books/index|阅读书架]] · [[learning-and-thinking|学习与观察 MOC]]
