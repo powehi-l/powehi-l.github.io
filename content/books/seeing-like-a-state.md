@@ -6,7 +6,7 @@ author: "詹姆斯·C.斯科特（王晓毅 译）"
 status: "在读"
 rating: 0
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2027-01-02
 finished: ""
 takeaway: "把世界变简单才能管理它，但真正让世界运转的，常常是被简化掉的那部分"
 tags:
@@ -293,3 +293,4 @@ draft: false
 ## 相关主题
 
 - [[2026-09-21-ai-liberation-and-organization|AI 解放时代的思考]]：同样关心组织如何看待和安排人
+- [[state-and-society-reading-route|国家、社会与治理：阅读路线]]：同一主题的另外四本书

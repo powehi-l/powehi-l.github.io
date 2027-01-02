@@ -3,7 +3,7 @@ title: "学习与观察 MOC"
 description: "串联课程学习、科研路径、影视观感与经贸政策解读的笔记"
 type: moc
 created: 2026-09-23
-updated: 2026-12-28
+updated: 2027-01-02
 tags:
   - 个人成长
   - 知识管理
@@ -22,7 +22,7 @@ draft: false
 
 ## 社会与观影观察
 
-- [[seeing-like-a-state|《国家的视角》逐章讲解]]
+- [[state-and-society-reading-route|国家、社会与治理：阅读路线]]（含《国家的视角》等五本书的逐章讲解）
 - [[2026-11-28-watching-possible-love|观看《可能的爱》：阶级缝隙里的观看与被看见]]
 - [[mofcom-announcements-56-57|商务部公告 56、57 号解读]]
 
