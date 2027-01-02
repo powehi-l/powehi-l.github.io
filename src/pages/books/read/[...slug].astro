@@ -8,7 +8,13 @@ import BackToTopButton from "@/pages/posts/[...slug]/_components/BackToTopButton
 import config from "@/config";
 
 type Chapter = CollectionEntry<"library">;
-type Props = { chapters: Chapter[]; chapter?: Chapter };
+type Book = { id: string; title: string; chapters: Chapter[] };
+type Props = {
+  books?: Book[];
+  book?: Book;
+  chapters?: Chapter[];
+  chapter?: Chapter;
+};
 
 export async function getStaticPaths() {
   const bookOrder = [
@@ -22,27 +28,42 @@ export async function getStaticPaths() {
     const rank = bookOrder.indexOf(book);
     return rank === -1 ? bookOrder.length : rank;
   };
-  const chapters = (await getCollection("library")).sort(
+  const allChapters = (await getCollection("library")).sort(
     (a, b) =>
       bookRank(a.data.book) - bookRank(b.data.book) ||
       a.data.book.localeCompare(b.data.book) ||
       a.data.order - b.data.order
   );
+  const books: Book[] = [...Map.groupBy(allChapters, c => c.data.book)].map(
+    ([id, chapters]) => ({
+      id,
+      title: chapters[0].data.bookTitle,
+      chapters,
+    })
+  );
   return [
-    { params: { slug: undefined }, props: { chapters } },
-    ...chapters.map(chapter => ({
+    { params: { slug: undefined }, props: { books } },
+    ...books.map(book => ({
+      params: { slug: book.id },
+      props: { book, chapters: book.chapters },
+    })),
+    ...allChapters.map(chapter => ({
       params: { slug: chapter.id },
       props: {
         chapter,
-        chapters: chapters.filter(c => c.data.book === chapter.data.book),
+        chapters: allChapters.filter(c => c.data.book === chapter.data.book),
       },
     })),
   ];
 }
 
-const { chapters, chapter } = Astro.props;
+const { books = [], book, chapters = [], chapter } = Astro.props;
 const locale = Astro.currentLocale ?? config.site.lang;
 const url = (slug = "") => getRelativeLocaleUrl(locale, `books/read/${slug}`);
+const guideUrl = (bookId: string) =>
+  getRelativeLocaleUrl(locale, `posts/books/${bookId}`);
+const linkClass =
+  "hover:text-accent underline decoration-dashed underline-offset-4";
 
 const rendered = chapter ? await render(chapter) : null;
 const Content = rendered?.Content;
@@ -54,17 +75,17 @@ const headings = (rendered?.headings ?? []).filter(
 const index = chapter ? chapters.findIndex(c => c.id === chapter.id) : -1;
 const prev = chapters[index - 1];
 const next = index >= 0 ? chapters[index + 1] : undefined;
-const title = chapter?.data.title ?? "电子书";
-const bookGroups = [...Map.groupBy(chapters, c => c.data.bookTitle)].map(
-  ([bookTitle, items]) => ({
-    book: items[0].data.book,
-    bookTitle,
-    parts: [...Map.groupBy(items, c => c.data.part ?? "")],
-  })
-);
+const pageTitle = chapter?.data.title ?? (book ? `《${book.title}》` : "电子书");
+
+const groupParts = (items: Chapter[]) =>
+  [...Map.groupBy(items, c => c.data.part ?? "")] as [string, Chapter[]][];
+const parts = chapter || book ? groupParts(chapters) : [];
 ---
 
-<Layout title={`${title} | ${config.site.title}`} description="电子书在线阅读">
+<Layout
+  title={`${pageTitle} | ${config.site.title}`}
+  description="电子书在线阅读"
+>
   <Header />
   {
     chapter ? (
@@ -75,7 +96,10 @@ const bookGroups = [...Map.groupBy(chapters, c => c.data.bookTitle)].map(
         <div class="max-w-app mx-auto">
           <nav aria-label="breadcrumb" class="mb-4 text-sm opacity-80">
             <a href={getRelativeLocaleUrl(locale, "books")}>书籍</a> &raquo;{" "}
-            <a href={url()}>电子书</a> &raquo; {chapter.data.bookTitle}
+            <a href={url()}>电子书</a> &raquo;{" "}
+            <a class="hover:text-accent" href={url(chapter.data.book)}>
+              {chapter.data.bookTitle}
+            </a>
           </nav>
         </div>
 
@@ -85,28 +109,28 @@ const bookGroups = [...Map.groupBy(chapters, c => c.data.bookTitle)].map(
               <details class="toc-fold">
                 <summary>目录</summary>
                 <div class="toc-fold-body">
-                  {bookGroups.map(group => (
+                  <h2 class="toc-book-title">
+                    <a class="hover:text-accent" href={url(chapter.data.book)}>
+                      《{chapter.data.bookTitle}》
+                    </a>
+                  </h2>
+                  {parts.map(([part, list]) => (
                     <>
-                      <h2 class="toc-book-title">《{group.bookTitle}》</h2>
-                      {group.parts.map(([part, list]) => (
-                        <>
-                          {part && <h3 class="toc-part-title">{part}</h3>}
-                          <ul class="toc-list">
-                            {list.map(c => (
-                              <li>
-                                <a
-                                  href={url(c.id)}
-                                  aria-current={
-                                    c.id === chapter.id ? "page" : undefined
-                                  }
-                                >
-                                  {c.data.title}
-                                </a>
-                              </li>
-                            ))}
-                          </ul>
-                        </>
-                      ))}
+                      {part && <h3 class="toc-part-title">{part}</h3>}
+                      <ul class="toc-list">
+                        {list.map(c => (
+                          <li>
+                            <a
+                              href={url(c.id)}
+                              aria-current={
+                                c.id === chapter.id ? "page" : undefined
+                              }
+                            >
+                              {c.data.title}
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
                     </>
                   ))}
                 </div>
@@ -130,30 +154,20 @@ const bookGroups = [...Map.groupBy(chapters, c => c.data.bookTitle)].map(
           </aside>
 
           <div class="book-main">
-            <h1 class="text-accent text-2xl font-bold sm:text-3xl">{title}</h1>
+            <h1 class="text-accent text-2xl font-bold sm:text-3xl">
+              {chapter.data.title}
+            </h1>
             <p class="mt-2 text-sm">
               {chapter.data.guide ? (
-                <a
-                  class="hover:text-accent underline decoration-dashed underline-offset-4"
-                  href={chapter.data.guide}
-                >
+                <a class={linkClass} href={chapter.data.guide}>
                   本章讲解
                 </a>
               ) : (
-                <a
-                  class="hover:text-accent underline decoration-dashed underline-offset-4"
-                  href={getRelativeLocaleUrl(
-                    locale,
-                    `posts/books/${chapter.data.book}`
-                  )}
-                >
+                <a class={linkClass} href={guideUrl(chapter.data.book)}>
                   本书讲解
                 </a>
               )}
-              <a
-                class="hover:text-accent ms-4 underline decoration-dashed underline-offset-4"
-                href={url()}
-              >
+              <a class={`ms-4 ${linkClass}`} href={url(chapter.data.book)}>
                 目录
               </a>
             </p>
@@ -189,34 +203,46 @@ const bookGroups = [...Map.groupBy(chapters, c => c.data.bookTitle)].map(
           </div>
         </div>
       </main>
-    ) : (
-      <main id="main-content" class="app-layout mt-8 pb-4">
-        <nav aria-label="breadcrumb" class="mb-4 text-sm opacity-80">
-          <a href={getRelativeLocaleUrl(locale, "books")}>书籍</a> &raquo;
-          电子书
-        </nav>
-        <h1 class="text-accent text-2xl font-bold sm:text-3xl">电子书</h1>
+    ) : book ? (
+      <main
+        id="main-content"
+        class="book-reader-page mx-auto mt-8 w-full px-4 pb-4"
+      >
+        <div class="max-w-app mx-auto">
+          <nav aria-label="breadcrumb" class="mb-4 text-sm opacity-80">
+            <a href={getRelativeLocaleUrl(locale, "books")}>书籍</a> &raquo;{" "}
+            <a href={url()}>电子书</a> &raquo; 《{book.title}》
+          </nav>
 
-        <p id="resume" class="mt-4" hidden>
-          <a class="text-accent underline underline-offset-4" />
-        </p>
+          <h1 class="text-accent text-2xl font-bold sm:text-3xl">
+            《{book.title}》
+          </h1>
+          <p class="mt-3 text-sm">
+            <a class={linkClass} href={url(book.chapters[0].id)}>
+              开始阅读
+            </a>
+            <a class={`ms-4 ${linkClass}`} href={guideUrl(book.id)}>
+              逐章讲解
+            </a>
+            <span class="ms-4 opacity-70">共 {book.chapters.length} 章</span>
+          </p>
+          <p
+            id="resume"
+            data-resume
+            data-resume-prefix={url(book.id)}
+            class="mt-4"
+            hidden
+          >
+            <a class="text-accent underline underline-offset-4" />
+          </p>
 
-        {chapters.length === 0 && <p class="mt-4">书库里还没有书。</p>}
-        {bookGroups.map(group => (
-          <section id={group.book} class="mt-8 scroll-mt-24">
-            <div class="flex items-baseline justify-between gap-4">
-              <h2 class="text-xl font-semibold">《{group.bookTitle}》</h2>
-              <a
-                class="hover:text-accent text-sm underline decoration-dashed underline-offset-4"
-                href={getRelativeLocaleUrl(locale, `posts/books/${group.book}`)}
-              >
-                逐章讲解
-              </a>
-            </div>
-            {group.parts.map(([part, list]) => (
-              <>
-                {part && <h3 class="mt-6 font-medium opacity-75">{part}</h3>}
-                <ul class="mt-2 space-y-2 ps-4">
+          <div class="mt-8">
+            {parts.map(([part, list]) => (
+              <section class="mt-6">
+                {part && (
+                  <h2 class="text-lg font-semibold opacity-80">{part}</h2>
+                )}
+                <ul class="border-border mt-2 space-y-2 border-s border-dashed ps-4">
                   {list.map(c => (
                     <li>
                       <a class="hover:text-accent" href={url(c.id)}>
@@ -225,10 +251,59 @@ const bookGroups = [...Map.groupBy(chapters, c => c.data.bookTitle)].map(
                     </li>
                   ))}
                 </ul>
-              </>
+              </section>
             ))}
-          </section>
-        ))}
+          </div>
+        </div>
+      </main>
+    ) : (
+      <main
+        id="main-content"
+        class="book-reader-page mx-auto mt-8 w-full px-4 pb-4"
+      >
+        <div class="max-w-app mx-auto">
+          <nav aria-label="breadcrumb" class="mb-4 text-sm opacity-80">
+            <a href={getRelativeLocaleUrl(locale, "books")}>书籍</a> &raquo;
+            电子书
+          </nav>
+          <h1 class="text-accent text-2xl font-bold sm:text-3xl">电子书</h1>
+          <p class="mt-3 text-sm opacity-75">
+            共 {books.length} 本 · 每本书单独在线阅读
+          </p>
+
+          <p id="resume" data-resume class="mt-4" hidden>
+            <a class="text-accent underline underline-offset-4" />
+          </p>
+
+          {books.length === 0 && <p class="mt-4">书库里还没有书。</p>}
+          <div class="mt-8 grid gap-4 sm:grid-cols-2">
+            {books.map(b => (
+              <section
+                id={b.id}
+                class="border-border scroll-mt-24 rounded-lg border p-5"
+              >
+                <div class="flex items-baseline justify-between gap-4">
+                  <h2 class="text-xl font-semibold">
+                    <a class="hover:text-accent" href={url(b.id)}>
+                      《{b.title}》
+                    </a>
+                  </h2>
+                  <span class="text-sm whitespace-nowrap opacity-65">
+                    {b.chapters.length} 章
+                  </span>
+                </div>
+                <p class="mt-4 text-sm">
+                  <a class={linkClass} href={url(b.id)}>
+                    阅读全文
+                  </a>
+                  <a class={`ms-4 ${linkClass}`} href={guideUrl(b.id)}>
+                    逐章讲解
+                  </a>
+                </p>
+              </section>
+            ))}
+          </div>
+        </div>
       </main>
     )
   }
@@ -250,24 +325,34 @@ const bookGroups = [...Map.groupBy(chapters, c => c.data.bookTitle)].map(
         details.open = desktop;
       });
 
-    // Remember the last chapter opened, so the contents page can offer it.
+    // Remember the last chapter opened, so the shelf and book page can offer it.
     const article = document.querySelector<HTMLElement>("[data-chapter]");
     if (article) {
       localStorage.setItem(
         KEY,
         JSON.stringify([location.pathname, article.dataset.chapter])
       );
-    } else {
-      const resume = document.querySelector<HTMLElement>("#resume");
-      const link = resume?.querySelector("a");
-      const last = localStorage.getItem(KEY);
-      if (resume && link && last) {
-        const [path, title] = JSON.parse(last);
-        link.href = path;
-        link.textContent = `继续阅读：${title}`;
-        resume.hidden = false;
-      }
     }
+
+    const last = localStorage.getItem(KEY);
+    document
+      .querySelectorAll<HTMLElement>("[data-resume]")
+      .forEach(resume => {
+        const link = resume.querySelector("a");
+        resume.hidden = true;
+        if (!link || !last) return;
+        try {
+          const [path, title] = JSON.parse(last);
+          if (!path.startsWith("/books/read/")) return;
+          const prefix = resume.dataset.resumePrefix;
+          if (prefix && !path.startsWith(prefix)) return;
+          link.href = path;
+          link.textContent = `继续阅读：${title}`;
+          resume.hidden = false;
+        } catch {
+          // Ignore malformed data from older visits.
+        }
+      });
 
     // Highlight the heading currently being read.
     const links = Array.from(
